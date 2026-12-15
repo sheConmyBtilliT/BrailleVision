@@ -52,12 +52,18 @@ export function createAnalyticsRepo(pool) {
 
     async resultRows(learnerId) {
       const [rows] = await pool.query(
+        /* FR 4.13 - a result the teacher is still checking must not appear in
+           anyone's figures. Without the released test the mark was withheld
+           from the learner's assignment page and then handed straight back on
+           their Progress page, and shown to the caregiver as well, which
+           defeats the hold entirely: a caregiver who can see the score simply
+           tells the child. */
         `SELECT s.submission_id, s.attempt_no, s.submitted_at,
                 r.score_awarded, r.total_words, a.title
            FROM submission s
            JOIN mark_result r ON r.submission_id = s.submission_id
            JOIN assignment a  ON a.assignment_id = s.assignment_id
-          WHERE s.learner_id = ?
+          WHERE s.learner_id = ? AND r.released = TRUE
           ORDER BY s.submitted_at, s.submission_id`,
         [learnerId]
       );
@@ -66,11 +72,14 @@ export function createAnalyticsRepo(pool) {
 
     async mistakeRows(learnerId) {
       const [rows] = await pool.query(
+        /* FR 4.13 - as above. "The letters giving the most trouble are b"
+           reveals the content of a held result just as surely as the score
+           does, so unreleased mistakes are excluded too. */
         `SELECT m.error_type, m.expected_letter, m.expected_pattern
            FROM mistake m
            JOIN mark_result r ON r.result_id = m.result_id
            JOIN submission s  ON s.submission_id = r.submission_id
-          WHERE s.learner_id = ?`,
+          WHERE s.learner_id = ? AND r.released = TRUE`,
         [learnerId]
       );
       return rows;
@@ -234,8 +243,21 @@ export function createMemoryAnalyticsRepo(state = {}) {
       return s.users.find((u) => u.user_id === id && u.role === 'learner') ?? null;
     },
     async masteryRows(id) { return s.mastery.filter((m) => m.learner_id === id); },
-    async resultRows(id) { return s.results.filter((r) => r.learner_id === id); },
-    async mistakeRows(id) { return s.mistakes.filter((m) => m.learner_id === id); },
+    /* These mirror the SQL above, including the released test. A double that
+       is more permissive than the real query is not a simplification, it is a
+       blind spot: the unreleased-result leak these now guard against was
+       invisible at unit level precisely because the doubles ignored the
+       column the real query reads. Treat an unset released flag as released,
+       because most fixtures never set it and ordinary marking releases
+       immediately. */
+    async resultRows(id) {
+      return s.results.filter((r) => r.learner_id === id && r.released !== false
+        && r.released !== 0);
+    },
+    async mistakeRows(id) {
+      return s.mistakes.filter((m) => m.learner_id === id && m.released !== false
+        && m.released !== 0);
+    },
     async characterTotal() { return s.characterTotal; },
     async classById(id) { return s.classes.find((c) => c.class_id === id) ?? null; },
     async classRows(classId) {

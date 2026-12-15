@@ -251,3 +251,36 @@ thead th { border-bottom: 2px solid var(--border); }
   color: var(--ok);
   font-weight: 600;
 }
+
+/* Cells the camera was unsure of, shown in the preview.
+   Both carry a non-colour signal as well as a colour, because WCAG 2.2
+   success criterion 1.4.1 forbids conveying information by colour alone and
+   several of the learners this is built for have limited colour vision: an
+   unreadable cell is replaced by a question mark, and a doubtful one is
+   underlined. */
+.cell-unreadable {
+  background: var(--error-bg, #fdecea);
+  color: var(--error-text, #8a1c12);
+  border-bottom: 3px solid currentColor;
+  font-weight: 700;
+  padding: 0 0.15em;
+}
+
+.cell-doubtful {
+  background: var(--warn-bg, #fff6e0);
+  color: var(--warn-text, #6b4a00);
+  border-bottom: 2px dotted currentColor;
+  padding: 0 0.15em;
+}
+
+.high-contrast .cell-unreadable {
+  background: #000;
+  color: #fff;
+  border-bottom: 3px solid #fff;
+}
+
+.high-contrast .cell-doubtful {
+  background: #000;
+  color: #ffd84d;
+  border-bottom: 2px dotted #ffd84d;
+}

@@ -272,6 +272,9 @@ Only the middle one would be a fault in this project.
 | G16.1 | The sign-in page on the phone | Readable without zooming |
 | G16.2 | Open an assignment in replay or live mode, tap the photo field | **The camera opens**, not a file browser |
 | G16.3 | Photograph a Braille sheet and send | Marked. Note how long the upload took |
+| G16.3b | Submit work in which the camera reads a cell below the confidence floor (stub mode: choose the **low_confidence** scenario) | The word holding that cell is **not** marked wrong. The reply says it could not be read clearly, names the word, confirms it is not counted against you, and states the attempts remaining. The score denominator excludes it |
+| G16.3c | As the teacher, open **Review** | That submission is waiting, even though the assignment was not set to hold results. A reading the system could not complete is always confirmed by a person |
+| G16.3d | Before submitting, press **Check the photo first** | Doubtful cells are shown in place: a cell below the floor appears as a red, underlined **?**, a cell in the review band is underlined with a dotted rule, and a "Clear?" column counts them per word |
 | G16.3a | Photograph a sheet, and if the page reloads on returning from the camera | The photograph is still attached, labelled *"kept from before the page reloaded"*. Send it as normal |
 | G16.4 | Units, Progress, Drills | Usable one-handed; every button comfortably tappable |
 

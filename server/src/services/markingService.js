@@ -100,20 +100,54 @@ export function markWord({ expectedWord, expectedCells, submittedCells }) {
  * missing rather than skipped, so a learner who stops halfway does not quietly
  * score 100% on what they did finish.
  */
-export function markSubmission(words, submittedByIndex) {
-  const marked = words.map((w, index) =>
-    markWord({
-      expectedWord: w.word_text ?? w.expectedWord,
+export function markSubmission(words, submittedByIndex, unreadIndexes = new Set()) {
+  const marked = words.map((w, index) => {
+    const expectedWord = w.word_text ?? w.expectedWord;
+
+    /**
+     * A word the camera could not read is not a word the learner got wrong.
+     *
+     * Before this, a cell below the confidence floor was removed from the
+     * sequence and the remaining cells were marked as they stood. The gap
+     * then looked exactly like an omission: "bank" photographed with the "b"
+     * at 0.694 confidence was marked as "ank", a missing cell, and the word
+     * was counted wrong. The learner lost a mark because of the photograph.
+     *
+     * Such a word is now set aside instead. It is neither correct nor
+     * incorrect, it is excluded from the score and from the total, and the
+     * submission is held for the teacher to confirm. Excluding it from the
+     * total matters: scoring 5 out of 5 with one word unread is honest,
+     * whereas 5 out of 6 silently charges the learner for a camera failure.
+     */
+    if (unreadIndexes.has(index)) {
+      return {
+        expectedWord,
+        writtenWord: null,
+        correct: false,
+        unread: true,
+        cells: [],
+        learnerMessage: `"${expectedWord}" could not be read clearly enough to mark. `
+          + 'It has not been counted against you. Your teacher will check it.',
+      };
+    }
+
+    return markWord({
+      expectedWord,
       expectedCells: w.cells ?? w.expectedCells,
       submittedCells: submittedByIndex.get(index) ?? [],
-    })
-  );
+    });
+  });
 
-  const scoreAwarded = marked.filter((w) => w.correct).length;
+  const markable = marked.filter((w) => !w.unread);
+  const scoreAwarded = markable.filter((w) => w.correct).length;
   return {
     scoreAwarded,
-    totalWords: marked.length,
-    percent: marked.length ? Math.round((scoreAwarded / marked.length) * 100) : 0,
+    /* The denominator is what was actually marked. Every percentage in the
+       analytics divides by this, so an unread word must not inflate it. */
+    totalWords: markable.length,
+    wordsUnread: marked.length - markable.length,
+    wordsAsked: marked.length,
+    percent: markable.length ? Math.round((scoreAwarded / markable.length) * 100) : 0,
     words: marked,
   };
 }

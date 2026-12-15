@@ -370,3 +370,86 @@ test('TC-121 a miscount suggestion still names both counts', () => {
   });
   assert.match(m.suggestion, /needs 2 dots, not 3/, m.suggestion);
 });
+
+/* ── A cell the camera could not read is not a learner mistake ────────────
+   Reported by Tan Jun Yew from a live run: "bank" was recognised correctly,
+   but the "b" came back at 0.694 confidence. Being under the 0.70 floor it
+   was dropped from the sequence, the remaining cells read "ank", the word was
+   marked as a missing cell, and the submission scored 5 of 6. The learner
+   lost a mark because of the photograph. The same happened to "lunch" on
+   sheets S013_C01 and S013_C03. */
+
+test('TC-221 a word with a cell below the floor is set aside, not marked wrong', () => {
+  const key = [
+    { word_text: 'bank', cells: encodeWord('bank') },
+    { word_text: 'five', cells: encodeWord('five') },
+  ];
+  const submitted = new Map([[1, encodeWord('five')]]);
+
+  const marked = markSubmission(key, submitted, new Set([0]));
+
+  assert.equal(marked.words[0].unread, true, 'the unread word is flagged');
+  assert.equal(marked.words[0].correct, false, 'it is not claimed to be correct either');
+  assert.equal(marked.words[0].cells.length, 0, 'no per-cell mistakes are invented');
+  assert.equal(marked.scoreAwarded, 1);
+  assert.equal(marked.totalWords, 1, 'the unread word leaves the denominator');
+  assert.equal(marked.wordsUnread, 1);
+  assert.equal(marked.wordsAsked, 2);
+  assert.equal(marked.percent, 100,
+    'everything the camera could read was right, so the percentage is 100');
+});
+
+test('TC-222 the reported case scores 5 of 5 rather than 5 of 6', () => {
+  const words = ['bank', 'five', 'ducks', 'swim', 'by', 'the'];
+  const key = words.map((w) => ({ word_text: w, cells: encodeWord(w) }));
+  const submitted = new Map();
+  words.forEach((w, i) => { if (i > 0) submitted.set(i, encodeWord(w)); });
+
+  const wrong = markSubmission(key, submitted, new Set());
+  assert.equal(wrong.scoreAwarded, 5);
+  assert.equal(wrong.totalWords, 6, 'the behaviour that was reported');
+
+  const right = markSubmission(key, submitted, new Set([0]));
+  assert.equal(right.scoreAwarded, 5);
+  assert.equal(right.totalWords, 5, 'the unread word is no longer charged to the learner');
+  assert.equal(right.percent, 100);
+});
+
+test('TC-223 an unread word produces no mistakes and no drill', () => {
+  const key = [{ word_text: 'lunch', cells: encodeWord('lunch') }];
+  const marked = markSubmission(key, new Map(), new Set([0]));
+
+  assert.equal(mistakeRows(marked).length, 0,
+    'a camera failure must not be recorded against any character');
+  assert.equal(drillCharacters(marked).length, 0,
+    'nor send the learner to practise a letter they may have written correctly');
+});
+
+test('TC-224 the learner is told the word was not counted against them', () => {
+  const key = [{ word_text: 'bank', cells: encodeWord('bank') }];
+  const marked = markSubmission(key, new Map(), new Set([0]));
+  const message = marked.words[0].learnerMessage;
+
+  assert.match(message, /could not be read/);
+  assert.match(message, /not been counted against you/);
+  assert.ok(!/wrong|incorrect|mistake/i.test(message),
+    'the wording must not suggest the learner made an error');
+});
+
+test('TC-225 words read clearly are still marked normally', () => {
+  const key = [
+    { word_text: 'bank', cells: encodeWord('bank') },
+    { word_text: 'five', cells: encodeWord('five') },
+  ];
+  const submitted = new Map([
+    [0, encodeWord('bank')],
+    [1, encodeWord('fave')],
+  ]);
+
+  const marked = markSubmission(key, submitted, new Set());
+  assert.equal(marked.scoreAwarded, 1);
+  assert.equal(marked.totalWords, 2);
+  assert.equal(marked.wordsUnread, 0);
+  assert.ok(marked.words[1].cells.some((c) => c.type !== 'correct'),
+    'a genuine mistake is still reported');
+});

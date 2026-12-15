@@ -204,16 +204,47 @@ export default function Assignment() {
               <h4 style={{ marginTop: 0 }}>What the camera read</h4>
               <table>
                 <caption className="visually-hidden">The words as read from your photograph</caption>
-                <thead><tr><th scope="col">Word set</th><th scope="col">Read as</th></tr></thead>
+                <thead><tr>
+                  <th scope="col">Word set</th>
+                  <th scope="col">Read as</th>
+                  <th scope="col">Clear?</th>
+                </tr></thead>
                 <tbody>
                   {preview.words.map((w) => (
                     <tr key={w.expected}>
                       <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}>{w.expected}</th>
-                      <td>{w.read || '(nothing)'}</td>
+                      <td>
+                        {/* Mark the doubtful cells in place. A learner cannot
+                            act on "2 cells are unclear"; they can act on
+                            seeing which letter the camera struggled with. */}
+                        {w.detail?.length
+                          ? w.detail.map((c) => (
+                            <span
+                              key={c.position}
+                              className={c.status === 'unreadable' ? 'cell-unreadable'
+                                : c.status === 'review' ? 'cell-doubtful' : undefined}
+                              title={`${c.confidence}% sure`}
+                            >
+                              {c.status === 'unreadable' ? '?' : c.character}
+                            </span>
+                          ))
+                          : (w.read || '(nothing)')}
+                      </td>
+                      <td>
+                        {w.unreadable > 0
+                          ? `${w.unreadable} cannot be read`
+                          : w.doubtful > 0 ? `${w.doubtful} unclear` : 'Yes'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+
+              {(preview.unreadableCells > 0 || preview.doubtfulCells > 0) && (
+                <p role="status" className={preview.unreadableCells ? 'error' : 'muted'}>
+                  {preview.advice}
+                </p>
+              )}
               <p className="muted">{preview.note}</p>
               <p className="muted">
                 If that is not what you wrote, take the photograph again before sending.
@@ -258,14 +289,46 @@ export default function Assignment() {
       {result?.held && (
         <div className="card" role="status">
           <h3>Your work has been sent</h3>
-          <p>
-            Your teacher is checking it. Your mark and the notes about each word
-            will appear here once your teacher releases them.
-          </p>
-          <p className="muted">
-            {result.totalWords} word{result.totalWords === 1 ? '' : 's'} were read
-            from your sheet. Nothing more to do for now.
-          </p>
+
+          {result.heldReason === 'unread' ? (
+            <>
+              {/* Say plainly that the camera failed, not the learner. Being
+                  told "your teacher is checking" with no reason reads as
+                  having done something wrong. */}
+              <p>
+                The camera could not read{' '}
+                {result.unreadWords?.length === 1
+                  ? <>the word <strong>{result.unreadWords[0]}</strong></>
+                  : <><strong>{result.wordsUnread}</strong> of your words</>}
+                {' '}clearly enough to mark.
+                {result.unreadWords?.length > 1 && (
+                  <> They were: <strong>{result.unreadWords.join(', ')}</strong>.</>
+                )}
+              </p>
+              <p>
+                That is not counted against you. Your teacher will look at the
+                photograph and confirm your mark.
+              </p>
+              {result.attemptsLeft > 0 && (
+                <p className="muted">
+                  You can also photograph the page again in better light and send
+                  it — you have {result.attemptsLeft} attempt
+                  {result.attemptsLeft === 1 ? '' : 's'} left.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p>
+                Your teacher is checking it. Your mark and the notes about each word
+                will appear here once your teacher releases them.
+              </p>
+              <p className="muted">
+                {result.totalWords} word{result.totalWords === 1 ? '' : 's'} were read
+                from your sheet. Nothing more to do for now.
+              </p>
+            </>
+          )}
         </div>
       )}
       {result && !result.held && <MarkedResult result={result} />}

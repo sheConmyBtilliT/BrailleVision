@@ -23,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { requireAuth, requireRole, wrap } from '../middleware/auth.js';
 import { encodeWord, describeDots } from '../engine/braille.js';
-import { applyPolicy, DEFAULT_POLICY } from '../gateway/confidencePolicy.js';
+import { applyPolicy, disposition, DEFAULT_POLICY } from '../gateway/confidencePolicy.js';
 import {
   markSubmission, mistakeRows, drillCharacters, scheduleNext, dueDate,
 } from '../services/markingService.js';
@@ -283,11 +283,26 @@ export function assignmentRoutes({ assignments, learning, recognition, secret })
       );
     }
 
+    /* Words holding a cell the camera could not read. These are set aside
+       rather than marked, because dropping the cell and marking what is left
+       turns a camera failure into a learner mistake. */
+    const unreadIndexes = new Set();
+
     for (const [index, word] of key.entries()) {
       const policy = applyPolicy({ rescan: false, cells: read.words[index] ?? [] }, policyFromEnv());
+
+      if (policy.unreadable.length > 0) {
+        unreadIndexes.add(index);
+        const n = policy.unreadable.length;
+        notices.push(
+          `"${word.word_text}": ${n} cell${n === 1 ? '' : 's'} could not be read clearly, `
+          + 'so this word has not been marked. It is not counted against you.'
+        );
+        continue;
+      }
+
       if (policy.notice) notices.push(`${word.word_text}: ${policy.notice}`);
 
-      /* Rule 2: unreadable cells are dropped, not guessed. */
       const cells = policy.markable;
       submittedByIndex.set(index, cells.map((c) => c.pattern));
 
@@ -303,7 +318,7 @@ export function assignmentRoutes({ assignments, learning, recognition, secret })
       });
     }
 
-    const marked = markSubmission(key, submittedByIndex);
+    const marked = markSubmission(key, submittedByIndex, unreadIndexes);
     const overall = confidenceCount ? confidenceSum / confidenceCount : 0;
 
     const submissionId = await assignments.createSubmission({
@@ -312,9 +327,24 @@ export function assignmentRoutes({ assignments, learning, recognition, secret })
     });
     await assignments.addRecognisedCells(submissionId, allCells);
 
+    /**
+     * A result with an unread word waits for the teacher, whatever the
+     * assignment says.
+     *
+     * The teacher's "hold for review" setting is a choice about this
+     * assignment. An unread word is different: the system is saying it could
+     * not read part of the page, so somebody has to look before the mark
+     * stands. Releasing it automatically would publish a score computed from
+     * an incomplete reading. This is the confirmation step rather than a
+     * retake, because the rest of the page was read perfectly well and making
+     * the learner photograph it again would throw that away.
+     */
+    const heldForUnread = marked.wordsUnread > 0;
+    const released = a.release_feedback !== 0 && !heldForUnread;
+
     const resultId = await assignments.createResult({
       submissionId, scoreAwarded: marked.scoreAwarded,
-      totalWords: marked.totalWords, released: a.release_feedback !== 0,
+      totalWords: marked.totalWords, released,
     });
     await assignments.addMistakes(resultId, mistakeRows(marked));
 
@@ -348,10 +378,19 @@ export function assignmentRoutes({ assignments, learning, recognition, secret })
        so this closes the other door. The drill id is withheld for the same
        reason: being pushed straight into a drill tells the learner they got
        something wrong before the teacher has looked. */
-    if (a.release_feedback === 0) {
+    if (a.release_feedback === 0 || heldForUnread) {
       return res.status(201).json({
         submissionId, attemptNo, held: true, notices,
+        /* Why it is being held, so the learner is not left guessing. An
+           unread word is the system's failure to read the page, not a
+           decision the teacher made about this assignment, and saying so is
+           the difference between "your teacher is checking" and "the camera
+           missed a letter, so your teacher is checking". */
+        heldReason: heldForUnread ? 'unread' : 'teacher',
+        wordsUnread: marked.wordsUnread,
+        unreadWords: marked.words.filter((w) => w.unread).map((w) => w.expectedWord),
         totalWords: marked.totalWords,
+        attemptsLeft: Math.max(0, (a.max_attempts ?? 3) - attemptNo),
         overallConfidence: Math.round(overall * 1000) / 10,
       });
     }
@@ -547,14 +586,51 @@ export function assignmentRoutes({ assignments, learning, recognition, secret })
     /* What was read, and nothing about whether it is right. Showing the mark
        here would turn the preview into a free attempt, and a learner could
        retake until the system agreed with them. */
+    /* Apply the same confidence policy the marking would, so the learner can
+       see which cells are doubtful BEFORE spending an attempt. This is the
+       whole point of a preview: a cell the camera is unsure of is exactly the
+       thing a better photograph fixes, and finding out afterwards is too
+       late. */
+    const policyNow = policyFromEnv();
+    let anyUnreadable = 0, anyDoubtful = 0;
+
+    const words = key.map((w, i) => {
+      const cells = read.words[i] ?? [];
+      const verdict = applyPolicy({ rescan: false, cells }, policyNow);
+      anyUnreadable += verdict.unreadable.length;
+      anyDoubtful += verdict.review.length;
+      return {
+        expected: w.word_text,
+        read: cells.map((c) => c.character ?? '?').join(''),
+        cells: cells.length,
+        unreadable: verdict.unreadable.length,
+        doubtful: verdict.review.length,
+        /* Per cell, so the interface can mark the doubtful ones in place
+           rather than only counting them. */
+        detail: cells.map((c, position) => ({
+          position,
+          character: c.character ?? '?',
+          confidence: Math.round((c.confidence ?? 0) * 1000) / 10,
+          status: disposition(c, policyNow),
+        })),
+      };
+    });
+
     res.json({
       preview: true,
-      words: key.map((w, i) => ({
-        expected: w.word_text,
-        read: (read.words[i] ?? []).map((c) => c.character ?? '?').join(''),
-        cells: (read.words[i] ?? []).length,
-      })),
+      words,
+      unreadableCells: anyUnreadable,
+      doubtfulCells: anyDoubtful,
       overallConfidence: Math.round((read.overallConfidence ?? 0) * 1000) / 10,
+      advice: anyUnreadable
+        ? `${anyUnreadable} cell${anyUnreadable === 1 ? '' : 's'} cannot be read `
+          + 'clearly. Take the photograph again with more light and the whole page '
+          + 'flat, or send it as it is: unreadable words will not be marked, and '
+          + 'your teacher will check them.'
+        : anyDoubtful
+          ? `${anyDoubtful} cell${anyDoubtful === 1 ? '' : 's'} read less clearly `
+            + 'than the rest. They will be marked, but checked by your teacher.'
+          : 'Every cell was read clearly.',
       note: 'This is what the camera read. Nothing has been marked or recorded yet.',
     });
   }));

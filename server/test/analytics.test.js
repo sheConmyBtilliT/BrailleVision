@@ -351,3 +351,61 @@ test('TC-153 the class overview exposes camelCase learner ids', async () => {
   const body = await res.json();
   assert.ok('learnerId' in (body.learners[0] ?? {}), JSON.stringify(body.learners[0]));
 });
+
+/* ── FR 4.13, continued: a hold must hold everywhere ──────────────────────
+   Withholding the mark from the assignment page is not enough. The same
+   figure reaches the learner again through their Progress page and reaches
+   the caregiver through the learner report, and a caregiver who can see the
+   score simply tells the child. These pin the two remaining doors. */
+
+test('TC-219 the repository hides an unreleased result from the figures', async () => {
+  const repo = createMemoryAnalyticsRepo({
+    results: [
+      { learner_id: 7, submission_id: 1, attempt_no: 1, score_awarded: 3,
+        total_words: 3, title: 'Released', released: true,
+        submitted_at: new Date('2026-01-01') },
+      { learner_id: 7, submission_id: 2, attempt_no: 1, score_awarded: 1,
+        total_words: 3, title: 'Still being checked', released: false,
+        submitted_at: new Date('2026-01-02') },
+    ],
+    mistakes: [
+      { learner_id: 7, error_type: 'extra_dot', expected_letter: 'b',
+        expected_pattern: '110000', released: true },
+      { learner_id: 7, error_type: 'extra_dot', expected_letter: 'z',
+        expected_pattern: '101011', released: false },
+    ],
+  });
+
+  const results = await repo.resultRows(7);
+  assert.equal(results.length, 1, 'only the released result is returned');
+  assert.equal(results[0].title, 'Released');
+
+  const mistakes = await repo.mistakeRows(7);
+  assert.equal(mistakes.length, 1, 'a mistake from a held result stays hidden');
+  assert.equal(mistakes[0].expected_letter, 'b');
+});
+
+test('TC-220 the summary built from those rows reports only released work', async () => {
+  const repo = createMemoryAnalyticsRepo({
+    results: [
+      { learner_id: 8, submission_id: 1, attempt_no: 1, score_awarded: 3,
+        total_words: 3, title: 'Released', released: true,
+        submitted_at: new Date('2026-01-01') },
+      { learner_id: 8, submission_id: 2, attempt_no: 1, score_awarded: 1,
+        total_words: 3, title: 'Held', released: false,
+        submitted_at: new Date('2026-01-02') },
+    ],
+    mistakes: [],
+  });
+
+  const summary = learnerSummary({
+    masteryRows: await repo.masteryRows(8),
+    resultRows: await repo.resultRows(8),
+    mistakeRows: await repo.mistakeRows(8),
+    characterTotal: await repo.characterTotal(),
+  });
+
+  assert.equal(summary.attempts, 1, 'the held attempt is not counted');
+  assert.equal(summary.latestPercent, 100,
+    'the held mark must not become the latest percentage shown');
+});
