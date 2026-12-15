@@ -22,8 +22,36 @@ Showing it to Tan Jun Yew, or demonstrating with freshly embossed words:
 **Demo C**. He is the recognition half, and replay cannot show his detector
 working on anything new.
 
-Each takes about twelve minutes. Setup is the risky part, not the
-demonstration itself.
+Setup is the risky part, not the demonstration itself.
+
+---
+
+## Running order at a glance
+
+Demo A, about 18 minutes. If you are cut short, the three steps in **bold**
+are the ones that carry the project; drop the rest in the order listed.
+
+| | Step | Time | What it shows |
+|---|---|---|---|
+| 1 | Frame it | 1 min | What the project is for |
+| 2 | Say where the camera is | 30 s | Honesty about the simulator, before being asked |
+| 3 | Lessons and the unlock rule | 2 min | Curriculum, 80% gating |
+| **4** | **An assignment, marked** | **3 min** | **Alignment, dot-level feedback, two voices** |
+| **4a** | **A cell the camera could not read** | **2 min** | **Confidence policy, and a bug your partner found** |
+| 5 | Drills | 1 min | SM-2 spaced repetition |
+| 6 | Progress and the three roles | 3 min | Analytics, access control |
+| **6a** | **What the teacher controls** | **3 min** | **Drafts, one-learner work, hold and release** |
+| 6b | On a phone | 1 min | Optional; the device it is really for |
+| 7 | Accessibility | 1 min | Text size, contrast, vibration test |
+| 8 | Close | 1 min | 223 tests, 63 of 64 requirements, and the gaps |
+
+**If you have five minutes only:** step 4, then step 4a. That is the marking
+engine and the confidence policy — the two things in this project that are
+not standard web development.
+
+**The one thing to rehearse out loud:** step 4a. It is the only part where
+you explain a defect rather than a feature, and it is the part most likely
+to be remembered.
 
 ---
 
@@ -44,21 +72,41 @@ npm run client       # terminal 2
 **2. Prove it works before you trust it.**
 
 ```
+npm run doctor           # database, migrations, curriculum, accounts
 npm run reset:progress
 npm run reset:attempts
 npm run verify:step3     # 20 checks — lessons and unlocking
 npm run reset:progress
 npm run verify:step5     # 23 checks — marking, feedback, drills
+npm run verify:review    # 15 checks — hold, review, release
 ```
 
 Both scripts need a clean state, and `verify:step3` fails if the learner
 already has progress — so reset before each. If you see 17 passed and 3
 failed on step 3, that is the cause, not a fault.
 
-**3. Reset once more, then set up the assignment.** Sign in as
-`teacher@demo.my`, go to the class dashboard, and create an assignment
-titled "Week 1 — short words" with the words `cab, dad, bed`. It publishes
-immediately. Then sign out.
+`verify:step3` also needs `ALLOW_TEST_ROUTES=true` in `.env`. It ships
+`false`, because the route it uses lets any learner unlock every unit. Turn
+it on now and **turn it off before anyone else can reach the machine**.
+
+**Which port.** Use **5173** for the demonstration. Port 4000 serves the
+compiled copy in `client/dist`, which only changes when you run
+`npm run build` — if a screen looks older than it should, that is why.
+
+**3. Reset once more, then set up the assignments.** Sign in as
+`teacher@demo.my` and go to the class dashboard. Create three things, in
+this order — they set up steps 4, 5 and 6 of the script:
+
+| Title | Words | Settings |
+|---|---|---|
+| `Week 1 — short words` | `cab, dad, bed` | leave everything default, **Create and publish** |
+| `Week 2 — just for Aisyah` | `fig, hat` | under **Who is this for?** choose *Aisyah Rahman only*, then **Create and publish** |
+| `Week 3 — checked first` | `cab, dad, bed` | tick **Hold results for me to review before the learner sees them**, then **Create and publish** |
+
+Then fill in a fourth and press **Save as draft** instead: title
+`Week 4 — not ready yet`, words `sun, map`. Leave it unpublished.
+
+Sign out.
 
 **4. Leave the browser on the sign-in page**, signed out, with the learner's
 password ready to type.
@@ -132,6 +180,41 @@ following cell is marked wrong. The marker uses Needleman–Wunsch so an
 omission costs one error, not a cascade. That is the piece of the project
 most worth a supervisor's attention.
 
+### 4a. A cell the camera could not read — 2 minutes
+
+**This is the strongest two minutes in the demonstration. Do not skip it.**
+
+Submit the fourth option, **"A blurred cell the camera is unsure of"**.
+
+Nothing is marked wrong. The reply says:
+
+> *"cab" could not be read clearly enough to mark. It has not been counted
+> against you. Your teacher will check it.*
+
+Say what is happening and why it matters:
+
+- The camera read that cell at 0.69 confidence, below the floor of 0.70.
+- The word is **set aside**, not marked. The score is **2 of 2, not 2 of 3**
+  — the unread word leaves the denominator entirely.
+- No mistake is recorded against any character, and no drill is generated. A
+  camera failure must not pollute the mastery record that every other
+  feature reads from.
+- The result is **held for the teacher** regardless of that assignment's own
+  setting, because a reading the system could not complete needs a person.
+
+Then say where it came from, because this is the part that lands:
+
+> "My partner tested the integration and found this. His module read 'bank'
+> correctly, but the 'b' came back at 0.694 confidence. My code dropped the
+> cell and marked what was left, so 'bank' became 'ank' and the learner lost
+> a mark for a photograph. The gap it left was indistinguishable from a
+> letter they never wrote. It is fixed, it is in the report as defect 14,
+> and five test cases hold it down."
+
+An examiner who hears a student explain a bug a teammate found, say plainly
+why it was wrong, and show the test that prevents it, has learned more about
+the student than any feature tour.
+
 ### 5. Drills — 1 minute
 
 Go to Drills. A drill has been generated from the letters that were actually
@@ -165,6 +248,46 @@ its own. A teacher reaches the learners in their own classes and no others; a
 caregiver only those they are linked to. One file decides it, and the tests
 include reintroducing the bug deliberately to prove they catch it.
 
+### 6a. What the teacher controls — 3 minutes
+
+Still signed in as the teacher, on the class dashboard. Three things, quickly.
+
+**Drafts.** `Week 4 — not ready yet` sits in the table as a **draft** with a
+**Publish** button beside it. Sign in as a learner in another tab: it is not
+there. Publish it, reload the learner: now it is. Work can be prepared ahead
+of the lesson without learners seeing it.
+
+**One learner only.** `Week 2 — just for Aisyah` is marked *Aisyah Rahman
+only*. Sign in as `aisyah@demo.my` — she sees it. Sign in as
+`daniel@demo.my`, in the same class — he does not. Worth saying: the rule is
+enforced in the database query, not by hiding a button, so it holds even if
+somebody calls the API directly.
+
+**Holding results back.** Open **Review**. Waiting there is the attempt on
+`Week 3 — checked first`, plus the blurred one from step 4a.
+
+Pick one. Change the score to something impossible — type `99` and save: it
+refuses with *"The score must be a whole number between 0 and 3."* Set a
+sensible mark, add a note, and press **Release**.
+
+Then switch to that learner: the mark and the note are now there. Before you
+released it, they were not — and nor was the figure on the caregiver's
+dashboard or the learner's own Progress page.
+
+That last point is worth one extra sentence, because it was a real bug:
+
+> "Holding worked on the assignment page but the score still reached the
+> caregiver through the dashboard, which defeats the point — a parent who
+> can see the mark just tells the child. It is defect 13 in the report."
+
+### 6b. If you have a phone to hand — 1 minute
+
+Optional, and only if the laptop and phone are on the same network. Run
+`npm run client:lan`, open the printed address on the phone, and sign in as
+a learner. Every screen reflows to a phone; the camera option appears on the
+submission page because a phone has one. This is the device the system is
+actually for — a learner photographs their own sheet.
+
 ### 7. Accessibility — 1 minute
 
 Go to Accessibility. Set text size to 200% and tick high contrast. The whole
@@ -174,15 +297,42 @@ The detail worth saying: these are stored on the account, not in the browser,
 so they follow a child to a shared machine at school. Sign out and back in to
 show they persist.
 
+Press **Test vibration now**. On a desktop it reports that the browser
+accepted it and the machine has no motor. Worth one sentence: it used to say
+*"this device cannot vibrate"*, which was a claim the page could not support
+— all it can see is whether the browser offers the feature. It now reports
+what actually happened, which separates a browser limitation from a fault.
+Firefox, for instance, has withdrawn vibration support entirely.
+
 ### 8. Close — 1 minute
 
-`npm test` — 162 tests, no database and no recognition service needed (153 if
-you are still on the Step 6 build). Each maps to a test case in Chapter 5.
+```
+npm test            # 223 tests, no database and no recognition service needed
+npm run traceability   # regenerates the requirement trace from the source
+```
 
-Then state the gaps before being asked: password reset needs an email channel
-and is not built; the accessibility audit is not finished; and digits,
-punctuation and capitals cannot be read end to end because the partner
-decoder handles lowercase a–z only.
+223 automated tests, each mapping to a test case in Chapter 5, plus 65
+scripted end-to-end checks across the four `verify:` commands. The
+traceability matrix is generated from the code rather than maintained by
+hand, so it cannot drift: **63 of 64 functional requirements implemented**.
+
+Then state the gaps before being asked. Doing this unprompted is worth more
+than hoping nobody looks:
+
+- **FR 1.3, log out, is partial.** The client discards the token, but a JSON
+  Web Token is stateless, so a copy captured beforehand stays valid until it
+  expires. Closing it needs server-side revocation or short-lived tokens.
+- **Password reset works except delivery.** Tokens are generated, hashed,
+  expired after 30 minutes and consumed once — but no mail server is
+  configured, so the link is returned by the API instead of emailed.
+- **Digits, punctuation and capitals cannot be read end to end**, because
+  the partner decoder handles lowercase a–z. The curriculum and the marking
+  engine handle all 44 characters; the limit is on the recognition side.
+- **The accessibility result is automated only.** Zero violations from
+  axe-core across 17 screens in all three roles is a necessary condition,
+  not a sufficient one. No screen-reader user has tested it.
+- **No blind or low-vision learner has used the system.** The pedagogy is
+  argued from the literature in Chapter 2, not demonstrated in use.
 
 ## If something fails
 
@@ -198,7 +348,32 @@ Signed in as the caregiver you see Aisyah; Daniel returns a refusal, which is
 the access rule working.
 
 **Nothing loads at all.** Check both terminals are running and that MySQL is
-started.
+started. `npm run doctor` names whatever is missing in two seconds.
+
+**A feature you know exists is not on screen.** You are on port 4000, which
+serves the compiled copy. Either run `npm run build` and reload, or switch
+to port 5173.
+
+**`verify:step3` fails every check.** Either the accounts are missing — run
+`npm run seed:users` — or `ALLOW_TEST_ROUTES` is not `true` in `.env`.
+
+**The Review queue is empty when you expect something.** Only work from an
+assignment you ticked *Hold results* reaches it, plus anything with an
+unread cell. An ordinary assignment releases its marks immediately, which is
+correct behaviour rather than a fault.
+
+**The whole thing goes wrong five minutes before you start.** Run these in
+order and you are back to the state the script assumes:
+
+```
+npm run reset:progress
+npm run reset:attempts
+npm run seed:curriculum
+npm run seed:users
+npm run doctor
+```
+
+Then recreate the four assignments from the table in setup step 3.
 
 ---
 
@@ -255,6 +430,30 @@ whole page inside the guides."* His service returned the code
 `braille_at_crop_edge` and the learner never sees it. **No attempt was
 recorded** — refresh and show the count unchanged. A camera failure must not
 consume one of a learner's three attempts.
+
+### 4b. Checking the photograph before spending an attempt — 2 minutes
+
+Choose `S014_C01.jpg` again but press **Check the photo first** instead of
+Send. A table appears showing what the camera read, word by word, with a
+**Clear?** column.
+
+This is where the confidence policy becomes visible rather than theoretical:
+
+- A cell the camera could not read is shown **in place** as a red underlined
+  `?`, not as a count buried in a summary.
+- A cell it read less confidently is underlined with a dotted rule.
+- Neither relies on colour alone — a question mark and an underline carry
+  the same information, because a learner with limited colour vision has to
+  be able to act on it too.
+
+Say why it exists: a doubtful cell is exactly the thing a better photograph
+fixes, and finding out after marking is too late. Nothing is recorded by a
+preview and no attempt is consumed.
+
+If a phone is to hand, this is also the moment for one more sentence: a
+photograph taken on a phone is saved in the browser the instant it is
+chosen, so it survives the page reloading when the camera app closes —
+which Android does routinely.
 
 ### The question you will get
 
@@ -465,6 +664,20 @@ correctly-read cell on that sheet was 0.7765 — a margin of about 0.077.
 If asked to prove it: test TC-160 asserts that at 0.80 some cells of a
 perfectly decoded sheet are thrown away. The decision is evidence in the
 repository, not a sentence in the report.
+
+**Then tell the second half of the story, because it is the better half.**
+Having set the floor at 0.70, a cell below it was dropped from the sequence
+and the remaining cells were marked as they stood. Tan Jun Yew found what
+that meant in practice: his module read "bank" correctly, the "b" came back
+at 0.694, and my marker scored it "ank" — a missing cell, and the learner
+lost a mark for a photograph. The gap left by the dropped cell was
+indistinguishable from a letter never written.
+
+A word holding an unreadable cell is now set aside: not marked, removed from
+the denominator, and held for the teacher to confirm. "bank" scores 5 of 5,
+not 5 of 6. It is defect 14 in Chapter 5, and TC-221 to TC-225 hold it down.
+
+If he is in the room, say that he found it. It costs nothing and it is true.
 
 ### 6. Where it does not reach — 1 minute
 
