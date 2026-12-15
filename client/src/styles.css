@@ -1,0 +1,253 @@
+/* BrailleVision — WCAG 2.2 Level AA.
+ *
+ * Colour choices are constrained by 1.4.3 (4.5:1 for text) and 1.4.11 (3:1 for
+ * meaningful non-text). The raised/flat dot distinction is carried by fill AND
+ * by an outline, never by colour alone (1.4.1).
+ *
+ * --text-scale is set from the learner's saved preference; every size below is
+ * expressed in rem so one variable scales the whole interface (1.4.4).
+ */
+
+:root {
+  --text-scale: 1;
+
+  --bg: #ffffff;
+  --surface: #f6f7f9;
+  --border: #c9cdd4;
+  --ink: #16191d;          /* 16.9:1 on white */
+  --ink-soft: #4a5058;     /* 8.1:1  on white */
+  --accent: #0b4f9e;       /* 7.6:1  on white */
+  --accent-ink: #ffffff;
+  --ok: #1a6b3c;           /* 5.6:1  on white */
+  --warn: #8a4b00;         /* 6.4:1  on white */
+  --locked: #6b7280;
+
+  --radius: 8px;
+  font-size: calc(100% * var(--text-scale));
+}
+
+:root[data-contrast='high'] {
+  --bg: #000000;
+  --surface: #121212;
+  --border: #ffffff;
+  --ink: #ffffff;
+  --ink-soft: #e8e8e8;
+  --accent: #ffd60a;
+  --accent-ink: #000000;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --locked: #b8b8b8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.6;
+}
+
+/* 2.4.1 — a way past the navigation for keyboard and screen-reader users. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 0.75rem 1rem;
+  z-index: 100;
+}
+.skip-link:focus { left: 0; }
+
+/* 2.4.7 — focus is never removed, only restyled, and the indicator meets the
+   3:1 contrast required by 1.4.11. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+:root[data-contrast='high'] :focus-visible { outline-color: var(--accent); }
+
+.layout { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+
+header.app-bar {
+  border-bottom: 2px solid var(--border);
+  background: var(--surface);
+}
+header.app-bar .layout {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+header.app-bar h1 { font-size: 1.25rem; margin: 0; flex: 1 1 auto; }
+header.app-bar nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+a { color: var(--accent); }
+
+/* 2.5.8 — every control is at least 24x24 CSS pixels; these are far larger. */
+.btn {
+  font: inherit;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.1); }
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.btn-secondary { background: transparent; color: var(--accent); }
+.btn-small { min-height: 2.25rem; padding: 0.35rem 0.75rem; font-size: 0.9rem; }
+
+.card {
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+.field input, .field select {
+  font: inherit;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* 3.3.1 — errors are announced, named in text, and not signalled by colour
+   alone; the leading symbol carries the same meaning as the red. */
+.error {
+  border: 2px solid var(--warn);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+}
+.error::before { content: '! '; font-weight: 700; color: var(--warn); }
+
+.unit-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+
+.unit-card { display: flex; gap: 1rem; align-items: flex-start; }
+.unit-card .grow { flex: 1 1 auto; }
+.unit-card h3 { margin: 0 0 0.25rem; font-size: 1.1rem; }
+.unit-card.locked { opacity: 0.85; }
+.unit-card.locked h3::after {
+  content: ' (locked)';
+  font-weight: 400;
+  color: var(--locked);
+}
+
+.meter {
+  height: 0.75rem;
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 0.4rem;
+}
+.meter > span { display: block; height: 100%; background: var(--ok); }
+
+.muted { color: var(--ink-soft); font-size: 0.95rem; }
+
+.character-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.75rem;
+}
+
+.character-tile {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0.5rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.character-tile .letter { font-size: 1.5rem; font-weight: 700; }
+.character-tile.mastered { border-color: var(--ok); }
+/* 1.4.1 — state is also carried in text, not by border colour alone. */
+.character-tile .state { font-size: 0.8rem; color: var(--ink-soft); }
+
+.dot { fill: var(--bg); stroke: var(--ink-soft); stroke-width: 1.5; }
+.dot-raised { fill: var(--ink); stroke: var(--ink); }
+.dot-number { fill: var(--ink-soft); font-family: inherit; }
+.dot-number-raised { fill: var(--bg); }
+
+.character-detail { display: flex; gap: 2rem; flex-wrap: wrap; align-items: flex-start; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 1.4.10 — usable at 320px with no horizontal scrolling. */
+@media (max-width: 30rem) {
+  .character-detail { flex-direction: column; gap: 1rem; }
+  header.app-bar h1 { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* Trend chart. Colours carry no meaning on their own — the same figures are
+   in the table beneath (WCAG 1.4.1). */
+.axis { stroke: var(--border); stroke-width: 2; }
+.axis-faint { stroke-dasharray: 4 4; }
+.trend-line { fill: none; stroke: var(--accent); stroke-width: 3; }
+.trend-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+
+table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+th, td { padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--border); text-align: left; }
+thead th { border-bottom: 2px solid var(--border); }
+
+/* A wide data table scrolls inside itself rather than widening the page.
+   WCAG 1.4.10 allows this for two-dimensional content; 2.1.1 is why the
+   wrapper is focusable, so it can be scrolled without a mouse. */
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  /* position: relative so that an absolutely positioned descendant — a
+     .visually-hidden label in a column header, say — is contained by this
+     box. Without it such a span resolves against the initial containing
+     block, escapes the scroll container, and widens the whole page: at
+     320px that was 62px of horizontal page scroll from an element nobody
+     can even see. */
+  position: relative;
+}
+.table-scroll:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.table-scroll table { min-width: 28rem; }
+
+/* The self-declared "learned" tick, kept visually distinct from the earned
+   mastery state beneath it so the two are not read as one label. */
+.character-tile .tick {
+  font-size: 0.78rem;
+  color: var(--ok);
+  font-weight: 600;
+}

@@ -1,0 +1,28 @@
+{
+  "name": "braillevision",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BrailleVision \u2014 Braille Learning, Practice Assignment and Adaptive Feedback Module",
+  "scripts": {
+    "postinstall": "npm --prefix server install && npm --prefix client install",
+    "test": "npm --prefix server test",
+    "seed:generate": "node db/seeds/generate.js",
+    "dev": "npm --prefix server run dev",
+    "start": "npm --prefix server start",
+    "seed:users": "node db/seeds/002_demo_users.js",
+    "verify:step3": "node scripts/verify-step3.js",
+    "reset:progress": "node scripts/reset-progress.js",
+    "seed:curriculum": "node scripts/seed-curriculum.js",
+    "client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "verify:step5": "node scripts/verify-step5.js",
+    "verify:review": "node scripts/verify-review.js",
+    "reset:attempts": "node scripts/reset-attempts.js",
+    "verify:live": "node scripts/verify-live.js",
+    "traceability": "node scripts/traceability.js",
+    "doctor": "node scripts/doctor.js",
+    "client:lan": "npm --prefix client run dev -- --host",
+    "serve": "node server/src/index.js"
+  }
+}

@@ -1,0 +1,8 @@
+threshold,S014_C01,S014_C02,S014_C03,total_correct_cells_flagged,letters_flagged,word_spaces_flagged,captures_with_at_least_one_flag
+0.60,0,0,0,0,0,0,0
+0.65,0,0,0,0,0,0,0
+0.70,0,0,0,0,0,0,0
+0.75,0,0,0,0,0,0,0
+0.80,4,5,1,10,7,3,3
+0.85,37,33,11,81,57,24,3
+0.90,96,93,92,281,225,56,3
